@@ -1,0 +1,336 @@
+;;; core
+KK_Link := A_Startup "\KeyboardKintsugi.lnk"
+A_IconTip := "Keyboard Kintsugi"
+A_TrayMenu.Add()
+A_TrayMenu.Add("My shortcuts", KK_ShowHelp)
+A_TrayMenu.Add("Start with Windows", KK_ToggleStartup)
+if FileExist(KK_Link)
+    A_TrayMenu.Check("Start with Windows")
+TrayTip "@START@", "Keyboard Kintsugi is on"
+
+KK_ToggleStartup(item, pos, m) {
+    if FileExist(KK_Link) {
+        FileDelete KK_Link
+        m.Uncheck(item)
+    } else {
+        FileCreateShortcut A_ScriptFullPath, KK_Link
+        m.Check(item)
+    }
+}
+KK_ShowHelp(*) {
+    g := Gui("+AlwaysOnTop", "Keyboard Kintsugi: my shortcuts")
+    g.SetFont("s10", "Consolas")
+    g.Add("Edit", "ReadOnly w640 r26", KK_Help)
+    g.OnEvent("Escape", (*) => g.Destroy())
+    g.OnEvent("Close", (*) => g.Destroy())
+    g.Show()
+}
+KK_Free() {
+    for k in ["Ctrl", "Alt", "Shift", "LWin", "RWin"]
+        KeyWait k, "L T2"
+}
+KK_Copy() {
+    KK_Free()
+    A_Clipboard := ""
+    Send "^c"
+    if ClipWait(0.5)
+        return true
+    Send "^c"
+    return ClipWait(0.7)
+}
+KK_Tip(text, ms := 1400) {
+    ToolTip text
+    SetTimer () => ToolTip(), -ms
+}
+;;; helper:sel
+KK_GetSel() {
+    saved := ClipboardAll()
+    text := KK_Copy() ? A_Clipboard : ""
+    A_Clipboard := saved
+    return text
+}
+;;; helper:replace
+KK_Replace(fn) {
+    saved := ClipboardAll()
+    if !KK_Copy() {
+        A_Clipboard := saved
+        KK_Tip("Select some text first")
+        return
+    }
+    A_Clipboard := fn(A_Clipboard)
+    Send "^v"
+    Sleep 300
+    A_Clipboard := saved
+}
+;;; helper:paste
+KK_Paste(text) {
+    KK_Free()
+    saved := ClipboardAll()
+    A_Clipboard := text
+    Send "^v"
+    Sleep 300
+    A_Clipboard := saved
+}
+;;; helper:url
+KK_Url(s) {
+    out := ""
+    buf := Buffer(StrPut(s, "UTF-8"))
+    StrPut(s, buf, "UTF-8")
+    Loop buf.Size - 1 {
+        b := NumGet(buf, A_Index - 1, "UChar")
+        out .= ((b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A)) ? Chr(b) : Format("%{:02X}", b)
+    }
+    return out
+}
+;;; helper:lines
+KK_Lines(t) {
+    return StrSplit(StrReplace(RTrim(t, "`r`n"), "`r`n", "`n"), "`n")
+}
+KK_MapLines(t, fn) {
+    out := ""
+    for i, line in KK_Lines(t)
+        out .= (i > 1 ? "`r`n" : "") fn(line, i)
+    return out
+}
+;;; help
+;;use
+@HK1@::KK_ShowHelp()
+;;; pause
+;;use
+#SuspendExempt
+@HK1@:: {
+    Suspend -1
+    KK_Tip(A_IsSuspended ? "Keyboard Kintsugi paused" : "Keyboard Kintsugi on", 1600)
+}
+#SuspendExempt False
+;;; upper
+;;use replace
+@HK1@::KK_Replace(StrUpper)
+;;; lower
+;;use replace
+@HK1@::KK_Replace(StrLower)
+;;; title
+;;use replace
+@HK1@::KK_Replace(StrTitle)
+;;; sentence
+;;use replace
+@HK1@::KK_Replace(KK_Sentence)
+KK_Sentence(t) {
+    return RegExReplace(StrLower(t), "(^|[.!?]\s+|[\r\n]\s*)([a-z])", "$1$U2")
+}
+;;; join
+;;use replace
+@HK1@::KK_Replace(KK_Join)
+KK_Join(t) {
+    return RegExReplace(Trim(t, " `t`r`n"), "[ \t]*[\r\n]\s*", " ")
+}
+;;; tidy
+;;use replace
+@HK1@::KK_Replace(KK_Tidy)
+KK_Tidy(t) {
+    return RegExReplace(Trim(t, " `t"), "[ `t]{2,}", " ")
+}
+;;; sort
+;;use replace lines
+@HK1@::KK_Replace(KK_SortLines)
+KK_SortLines(t) {
+    return StrReplace(Sort(StrReplace(RTrim(t, "`r`n"), "`r`n", "`n")), "`n", "`r`n")
+}
+;;; unique
+;;use replace lines
+@HK1@::KK_Replace(KK_Unique)
+KK_Unique(t) {
+    seen := Map()
+    out := ""
+    n := 0
+    for i, line in KK_Lines(t) {
+        if seen.Has(line)
+            continue
+        seen[line] := 1
+        out .= (n++ ? "`r`n" : "") line
+    }
+    return out
+}
+;;; number
+;;use replace lines
+@HK1@::KK_Replace((t) => KK_MapLines(t, (line, i) => i ". " line))
+;;; bullets
+;;use replace lines
+@HK1@::KK_Replace((t) => KK_MapLines(t, (line, i) => "• " line))
+;;; wrapq
+;;use replace
+@HK1@::KK_Replace((t) => Chr(34) t Chr(34))
+;;; wrapp
+;;use replace
+@HK1@::KK_Replace((t) => "(" t ")")
+;;; count
+;;use sel
+@HK1@:: {
+    t := KK_GetSel()
+    if t = "" {
+        KK_Tip("Select some text first")
+        return
+    }
+    KK_Tip(KK_Words(t) " words, " StrLen(t) " characters", 3000)
+}
+KK_Words(t) {
+    RegExReplace(t, "\S+", "", &n)
+    return n
+}
+;;; plain
+;;use
+@HK1@:: {
+    KK_Free()
+    A_Clipboard := A_Clipboard
+    Send "^v"
+}
+;;; clip2
+;;use sel paste
+KK_Clip2 := ""
+@HK1@:: {
+    global KK_Clip2
+    t := KK_GetSel()
+    if t != "" {
+        KK_Clip2 := t
+        KK_Tip("Saved in clipboard 2")
+    }
+}
+@HK2@::KK_Paste(KK_Clip2)
+;;; append
+;;use sel
+@HK1@:: {
+    old := A_Clipboard
+    t := KK_GetSel()
+    if t != "" {
+        A_Clipboard := old (old = "" ? "" : "`r`n") t
+        KK_Tip("Added to the clipboard")
+    }
+}
+;;; searchsel
+;;use sel url
+@HK1@:: {
+    t := Trim(KK_GetSel(), " `t`r`n")
+    if t = "" {
+        KK_Tip("Select some text first")
+        return
+    }
+    Run "https://www.google.com/search?q=" KK_Url(t)
+}
+;;; searchbox
+;;use url
+@HK1@:: {
+    r := InputBox("Search the web for:", "Keyboard Kintsugi", "w380 h110")
+    if r.Result = "OK" && Trim(r.Value) != ""
+        Run "https://www.google.com/search?q=" KK_Url(Trim(r.Value))
+}
+;;; ontop
+;;use
+@HK1@:: {
+    WinSetAlwaysOnTop -1, "A"
+    KK_Tip((WinGetExStyle("A") & 0x8) ? "Pinned on top" : "Unpinned")
+}
+;;; opacity
+;;use
+@HK1@:: {
+    t := WinGetTransparent("A")
+    WinSetTransparent (t = "" || t = 255) ? 185 : "Off", "A"
+}
+;;; center
+;;use
+@HK1@:: {
+    WinGetPos , , &w, &h, "A"
+    MonitorGetWorkArea MonitorGetPrimary(), &l, &t, &r, &b
+    WinMove l + (r - l - w) // 2, t + (b - t - h) // 2, , , "A"
+}
+;;; minim
+;;use
+@HK1@::WinMinimize "A"
+;;; maxim
+;;use
+@HK1@:: {
+    if WinGetMinMax("A") = 1
+        WinRestore "A"
+    else
+        WinMaximize "A"
+}
+;;; settings
+;;use
+@HK1@::Run "ms-settings:"
+;;; close
+;;use
+@HK1@::WinClose "A"
+;;; screenoff
+;;use
+@HK1@:: {
+    Sleep 700
+    try PostMessage 0x112, 0xF170, 2, , "Program Manager"
+}
+;;; snip
+;;use
+@HK1@:: {
+    KK_Free()
+    Send "#+s"
+}
+;;; slot
+;;use
+@HK1@:: {
+    try Run "@F:target@"
+    catch
+        KK_Tip("Could not open: @F:target@", 3000)
+}
+;;; downloads
+;;use
+@HK1@::Run "explorer.exe shell:Downloads"
+;;; notepad
+;;use
+@HK1@::Run "notepad.exe"
+;;; calc
+;;use
+@HK1@::Run "calc.exe"
+;;; quicknote
+;;use
+@HK1@:: {
+    r := InputBox("Note to save:", "Quick note", "w440 h110")
+    if r.Result = "OK" && r.Value != "" {
+        FileAppend FormatTime(, "yyyy-MM-dd HH:mm") "  " r.Value "`r`n", A_MyDocuments "\Kintsugi notes.txt", "UTF-8"
+        KK_Tip("Saved to Kintsugi notes.txt in Documents", 2000)
+    }
+}
+@HK2@:: {
+    try Run A_MyDocuments "\Kintsugi notes.txt"
+    catch
+        KK_Tip("No notes yet")
+}
+;;; taskvol
+;;use
+#HotIf KK_OverTaskbar()
+WheelUp::Send "{Volume_Up}"
+WheelDown::Send "{Volume_Down}"
+#HotIf
+KK_OverTaskbar() {
+    MouseGetPos , , &win
+    return WinExist("ahk_class Shell_TrayWnd ahk_id " win)
+}
+;;; hwheel
+;;use
++WheelUp::Send "{WheelLeft}"
++WheelDown::Send "{WheelRight}"
+;;; break
+;;use
+SetTimer KK_Break, @N:mins@ * 60000
+KK_Break() {
+    TrayTip "Look at something far away for 20 seconds. Stand up if you can.", "Short break"
+}
+;;; focus
+;;use
+@HK1@:: {
+    r := InputBox("Minutes to focus:", "Focus timer", "w300 h110", "25")
+    if r.Result != "OK" || !IsNumber(r.Value) || r.Value <= 0
+        return
+    SetTimer KK_FocusDone, -Round(r.Value * 60000)
+    KK_Tip("Focus timer started: " r.Value " min", 2000)
+}
+KK_FocusDone() {
+    SoundBeep 880, 300
+    MsgBox "Time is up.", "Focus timer", "T60 0x40000"
+}

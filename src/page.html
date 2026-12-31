@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keyboard Kintsugi: repair dead keys and power up your keyboard</title>
+<meta name="description" content="Free, open-source tool. Find the dead keys on your keyboard, repair them in one click, and add over 60 keyboard power-ups with AutoHotkey.">
+<style>
+:root{--bg:#0d0c0a;--panel:#171512;--panel2:#1f1c17;--line:#332e25;--text:#ece7dc;--muted:#a09784;--gold:#d9b45a;--gold2:#f3d98f;--ok:#58b884;--bad:#cf5745;--warn:#e09a3e}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:18px 22px 10px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:30px;letter-spacing:.2px}h1 span{color:var(--gold);font-weight:800}
+header p{margin:2px 0 0;color:var(--muted)}
+#level{display:grid;grid-template-columns:auto auto;gap:2px 10px;align-items:baseline;min-width:200px}
+#level b{color:var(--gold2)}#level span{color:var(--muted);font-size:14px;text-align:right}
+#level i{grid-column:1/3;height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;display:block}#level u{display:block;height:100%;background:linear-gradient(90deg,#9b7a2c,var(--gold2))}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 22px;max-width:1180px;margin:auto;border-bottom:1px solid var(--line)}
+.tabs button{flex:none}
+button,.btn{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--gold)}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.tabs button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+button.gold{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+button.huge{font-size:22px;padding:16px 28px;border-radius:14px;max-width:100%;white-space:normal}
+button.link{background:none;border:0;color:var(--gold2);padding:2px 6px;text-decoration:underline}
+main{max-width:1180px;margin:auto;padding:18px 22px 60px}
+main>section{display:none}main>section.on{display:block}
+h2{font-size:26px;margin:6px 0 6px}h3{margin:0;font-size:20px}h4{margin:16px 0 6px;color:var(--gold2);font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
+.big{font-size:20px}.muted{color:var(--muted)}.warn{color:var(--warn)}
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:18px 0}
+.door{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;text-align:left;font-size:17px;position:relative;overflow:hidden}
+.door b{display:block;font-size:24px;color:var(--gold2);margin-bottom:6px}.door em{display:inline-block;margin-top:14px;font-style:normal;font-weight:700;color:#1a1405;background:var(--gold);border-radius:10px;padding:8px 14px}
+.door:after{content:"";position:absolute;right:-30px;top:-10px;width:140px;height:200px;border-left:2px solid var(--gold);transform:rotate(24deg);opacity:.35}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:0;list-style:none;counter-reset:n}
+.how li{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;counter-increment:n}.how li:before{content:counter(n);color:var(--gold);font-weight:800;font-size:26px;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center}
+#bar{height:14px;background:var(--panel2);border-radius:10px;overflow:hidden;max-width:560px}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3d8a61,var(--ok));transition:width .15s}
+#status{min-height:1.5em;color:var(--gold2)}
+.kbwrap{overflow-x:auto;padding:10px 0}.kb{display:flex;gap:16px;width:max-content}
+.row{display:flex;gap:4px;margin-bottom:4px;min-height:42px}
+.key{width:42px;height:42px;padding:0;border-radius:8px;background:#23201a;border:1px solid #3a3429;font-size:13px;color:var(--text)}
+.key.gap{visibility:hidden}.key.ok{background:#1f4a35;border-color:var(--ok)}.key.bad{background:#5a221b;border-color:var(--bad)}.key.warn{background:#5a3d14;border-color:var(--warn)}
+.key.gold{background:#3a2f12;border:2px solid var(--gold);color:var(--gold2);box-shadow:0 0 0 1px #000 inset}.key.down{outline:2px solid var(--gold2)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:14px}.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+kbd{font:600 14px ui-monospace,Consolas,monospace;background:#26221b;border:1px solid #4a4233;border-bottom-width:3px;border-radius:7px;padding:2px 8px;white-space:nowrap}
+.fixes{list-style:none;padding:0;font-size:19px}.fixes li{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:12px 16px;margin:8px 0}.arrow{margin:0 12px;color:var(--gold)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0}summary{cursor:pointer;color:var(--gold2)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+select,input[type=text],input[type=number],input[type=search],textarea{font:inherit;color:var(--text);background:#110f0c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools input{max-width:280px}#powerCount{color:var(--gold2);font-weight:700;margin-left:auto}
+.cat{margin:26px 0}.cathead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.cathead .count{color:var(--muted);font-size:14px;margin-right:auto;padding-left:6px}.cat>p{margin:2px 0 10px}
+.grid{align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.pu{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.pu.on{border-color:var(--gold);background:#1c1810}.pu.blocked{opacity:.72}
+.pu p{margin:4px 0 0;color:var(--muted);font-size:14.5px}.puhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.puhead label{font-weight:700;cursor:pointer;flex:1;min-width:150px}
+.puhead input{width:20px;height:20px;accent-color:var(--gold);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:600 13px ui-monospace,Consolas,monospace;padding:3px 8px;border-radius:7px;background:#26221b;border:1px solid #4a4233;color:var(--gold2)}.chip.static{cursor:default}.chip.rec{background:var(--gold);color:#1a1405}
+.pu .why{color:var(--warn)}.pu .note{color:var(--muted);font-style:italic}
+.field{display:block;margin-top:8px}.field span{display:block;font-size:13px;color:var(--muted)}
+.opt{display:block;margin-top:6px;cursor:pointer}.opt input{accent-color:var(--gold)}
+.packlist{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--muted);margin-top:6px}.packlist code{color:var(--gold2)}
+.pu details{padding:6px 10px;margin:8px 0 0;background:#110f0c}
+.crow{display:grid;grid-template-columns:auto 110px 1fr auto;gap:6px;align-items:start;margin-top:8px}.crow .pre{font:700 16px ui-monospace,monospace;color:var(--gold2);padding-top:8px}
+.rowsbox>button{margin-top:8px}
+.steps{padding-left:0;list-style:none;counter-reset:s}.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 62px;margin:10px 0;position:relative;font-size:18px}
+.steps li:before{content:counter(s);position:absolute;left:16px;top:10px;font-size:34px;font-weight:800;color:var(--gold)}.steps p{margin:6px 0;color:var(--muted);font-size:16px}
+.tips p{margin:6px 0}
+#sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;overflow-x:auto}#sheet td{overflow-wrap:anywhere}#get pre,#get details{max-width:100%}main>section{min-width:0}#sheet td:first-child{width:46%}
+pre{background:#0a0908;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:420px;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+#pad{min-height:110px}
+.trick{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.trick input{width:20px;height:20px;accent-color:var(--gold);margin-top:4px;flex:none}.trick label{cursor:pointer}.trick b{display:block;margin-bottom:2px}
+.help h3{margin-top:22px;color:var(--gold2)}.help p,.help li{max-width:75ch}
+footer{max-width:1180px;margin:auto;padding:0 22px 40px;color:var(--muted);font-size:14px}footer a,.help a,main a:not(.btn){color:var(--gold2)}
+@media(max-width:600px){h1{font-size:24px}.crow{grid-template-columns:auto 1fr}.crow textarea,.crow button{grid-column:1/3}.grid{grid-template-columns:1fr}}
+@media print{header,.tabs,footer,main>section:not(#get),#get>*:not(#sheetWrap),#sheetWrap>*:not(#sheet){display:none!important}body{background:#fff;color:#000}#sheet{border:0;background:#fff}#sheet h4{color:#000}kbd{background:#fff;color:#000;border-color:#888}td,th{border-color:#ccc}}
+</style></head><body>
+<header><div><h1>Keyboard <span>Kintsugi</span></h1><p>Mend the broken keys. Make the whole keyboard stronger.</p></div><div id="level" title="Powers = repaired keys + power-ups + Windows tricks you know"></div></header>
+<nav class="tabs" aria-label="Sections">
+<button data-t="home" type="button">Start</button><button data-t="test" type="button">1 Test</button><button data-t="fix" type="button">2 Repair</button><button data-t="power" type="button">3 Power-ups</button><button data-t="get" type="button">4 Get my file</button><button data-t="osk" type="button">On-screen keyboard</button><button data-t="tricks" type="button">Windows tricks</button><button data-t="help" type="button">Help</button></nav>
+<main>
+<section id="home">
+ <h2>What do you need?</h2>
+ <div class="doors">
+  <button class="door" type="button" data-go="test"><b>Some of my keys do not work</b>Press every key once. Keyboard Kintsugi finds the dead ones and gives each a new home, so you can type everything again.<br><em>Repair my keyboard</em></button>
+  <button class="door" type="button" data-go="power"><b>My keyboard works. Make it better</b>Pick from over 60 power-ups: text shortcuts, one-press fixes, window tricks, a Caps Lock power key and more.<br><em>Power up my keyboard</em></button>
+ </div>
+ <p id="homeState" class="muted"></p>
+ <h3>How it works</h3>
+ <ol class="how"><li><b>Test.</b> Press each key. Working keys turn green.</li><li><b>Repair.</b> Each dead key gets a replacement, such as Caps Lock + W for Q.</li><li><b>Power up.</b> Tick the extras you want. Skip this if you like.</li><li><b>Get your file.</b> One file does it all. Double-click it and carry on.</li></ol>
+ <p class="muted">Kintsugi is the Japanese craft of mending broken pottery with gold, so the cracks become the best part of the bowl. Free and open source. Everything stays in your browser. Windows only for the repair file.</p>
+</section>
+<section id="test">
+ <h2>Step 1: press every key</h2>
+ <p class="big">One key at a time, every key on your keyboard. A key turns green when the computer hears it.</p>
+ <div id="bar"><i></i></div><p><span id="heard"></span> · <span id="status">Waiting for your first key.</span></p>
+ <div class="kbwrap"><div class="kb" id="kbTest"></div></div>
+ <div class="legend"><span><i style="background:#1f4a35;border:1px solid var(--ok)"></i>Works</span><span><i style="background:#5a3d14;border:1px solid var(--warn)"></i>Works, but double-types or sticks</span><span><i style="background:#5a221b;border:1px solid var(--bad)"></i>Marked broken</span><span>You can also click a key on the picture to mark it by hand.</span></div>
+ <div class="bar"><button class="gold huge" id="finish" type="button">I have pressed every key</button><button id="reset" type="button">Start again</button><button id="num" type="button"></button><button id="full" type="button">Full screen (catches Win and Alt better)</button></div>
+ <p class="muted">Keys that stay grey when you click the big button are treated as broken. The Fn key and laptop buttons for brightness or sound cannot be heard by any website, so they are not on the picture.</p>
+</section>
+<section id="fix">
+ <h2>Step 2: your repair plan</h2>
+ <div id="fixBody"></div>
+ <div id="fixKb"><div class="kbwrap"><div class="kb" id="kbFix"></div></div>
+ <div class="legend"><span><i style="background:#3a2f12;border:2px solid var(--gold)"></i>Broken, mended with gold</span><span><i style="background:#5a221b;border:1px solid var(--bad)"></i>Broken, no replacement yet</span></div></div>
+ <details id="adv"><summary>Change the plan (optional)</summary>
+  <p><label>Key to hold for replacements: <select id="layer" style="width:auto"></select></label></p>
+  <div style="overflow-x:auto"><table id="rows"></table></div><div id="regOut"></div></details>
+</section>
+<section id="power">
+ <h2>Step 3: choose your power-ups</h2>
+ <p class="big">Tick what you want. Each one works anywhere in Windows once your file is running.</p>
+ <div class="tools"><input type="search" id="find" placeholder="Find a power-up" aria-label="Find a power-up"><button type="button" data-preset="essentials">Tick the 10 essentials</button><button type="button" data-preset="writer">Tick the writer's set</button><button type="button" data-preset="all">Tick everything</button><button type="button" data-preset="none">Untick all</button><span id="powerCount"></span><button class="gold" type="button" data-go="get">Get my file</button></div>
+ <p class="muted">A shortcut shown like <span class="chip static">Ctrl + Alt + U</span> can be changed: click it, then press the keys you prefer. Anything that needs one of your dead keys is flagged.</p>
+ <div id="cats"></div>
+ <div class="bar"><button class="gold huge" type="button" data-go="get">Get my file</button></div>
+</section>
+<section id="get">
+ <h2>Step 4: get your file</h2>
+ <div id="getBody"></div>
+ <div id="sheetWrap">
+  <div class="bar"><button id="print" type="button">Print my shortcuts</button></div>
+  <div id="sheet"></div>
+  <details><summary>See the file before you run it</summary><div class="bar"><button id="copycode" type="button">Copy</button></div><pre id="code"></pre></details>
+ </div>
+</section>
+<section id="osk">
+ <h2>On-screen keyboard</h2>
+ <p>Click the keys to type when a real key is dead and you have not installed the repair yet. Then copy the text to where you need it.</p>
+ <textarea id="pad" aria-label="Typing pad"></textarea>
+ <div class="bar"><button id="copypad" type="button">Copy text</button><button id="clearpad" type="button">Clear</button></div>
+ <div class="kbwrap"><div class="kb" id="kbType"></div></div>
+</section>
+<section id="tricks">
+ <h2>Windows tricks that need nothing installed</h2>
+ <p>These are already in Windows 10 and 11. Try one, then tick it. Each tick counts towards your level.</p>
+ <div id="trickList"></div>
+</section>
+<section id="help" class="help">
+ <h2>Help</h2>
+ <h3>What this is</h3>
+ <p>Keyboard Kintsugi does two jobs. It finds keys that have stopped working and gives each one a replacement. It also adds shortcuts that make any keyboard faster, broken or not. Both jobs end up in one small file, KeyboardKintsugi.ahk, which runs with AutoHotkey, a free and open-source program for Windows.</p>
+ <h3>What it cannot do</h3>
+ <ul><li>It does not fix the hardware. The dead key stays dead. You get another way to type it.</li>
+ <li>The file works after you sign in to Windows. On the sign-in screen, use the on-screen keyboard (Accessibility icon), or the registry option under Repair, which works there for single-key replacements.</li>
+ <li>Shortcuts do not reach programs that run as administrator unless the file also runs as administrator.</li>
+ <li>The Fn key and laptop media buttons cannot be seen or remapped.</li>
+ <li>Mac and Linux: the tester and on-screen keyboard work. For remapping, look at Karabiner-Elements (Mac) or keyd (Linux).</li></ul>
+ <h3>Is it safe?</h3>
+ <p>The file is plain text. Open it in Notepad, or use "See the file before you run it" on the last step, and read every line. It does nothing until you double-click it, and it stops the moment you choose Exit. On a work computer, check that you are allowed to install software first.</p>
+ <h3>Stop, pause or remove it</h3>
+ <p>Right-click the green H near the clock. Exit stops it. Suspend Hotkeys pauses it. Untick Start with Windows, then delete the file, and nothing is left behind except AutoHotkey itself, which you can uninstall from Windows Settings.</p>
+ <h3>A shortcut clashes with something</h3>
+ <p>On keyboards where the right Alt key is AltGr, Ctrl + Alt shortcuts can clash with characters you type using AltGr. Click the shortcut on its card and choose different keys, or untick it.</p>
+ <h3>Short codes do not expand</h3>
+ <p>Type the code, then a space or Enter. A code that contains a repaired key will not expand, so those are left out of your file automatically.</p>
+ <h3>Your data</h3>
+ <p>Nothing is uploaded. Your ticks and text boxes are saved in this browser only. <button id="wipe" type="button">Clear everything saved here</button></p>
+</section>
+</main>
+<footer>Keyboard Kintsugi 3.0 · free and open source (MIT) · <a href="https://github.com/drpiyushENT/key-rescue" target="_blank" rel="noopener">source on GitHub</a> · formerly Key Rescue</footer>
+<script type="text/plain" id="ahk">
+/*AHK*/
+</script>
+<script>
+/*APP*/
+</script></body></html>
